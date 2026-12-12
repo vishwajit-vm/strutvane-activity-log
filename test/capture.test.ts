@@ -27,7 +27,7 @@ async function post(
   body: Record<string, unknown>,
   who = actor('7'),
 ): Promise<void> {
-  expect((await fx.call('POST', '/api/posts', { actor: who, body })).status).toBe(201)
+  expect((await fx.call('POST', '/api/t/posts', { actor: who, body })).status).toBe(201)
 }
 
 describe.each(ENGINES)('capture on %s', (engine) => {
@@ -35,11 +35,11 @@ describe.each(ENGINES)('capture on %s', (engine) => {
     const fx = await activityApp({ engine })
     const who = actor('7')
     await post(fx, { title: 'Hello', status: 'draft', owner_id: '7' })
-    await fx.call('PATCH', '/api/posts/1', { actor: who, body: { status: 'published' } })
-    await fx.call('PATCH', '/api/posts/1', { actor: who, body: { title: 'Hello again' } })
-    await fx.call('DELETE', '/api/posts/1', { actor: who })
-    await fx.call('DELETE', '/api/posts/1?restore=1', { actor: who })
-    await fx.call('DELETE', '/api/posts/1?force=1', { actor: who })
+    await fx.call('PATCH', '/api/t/posts/1', { actor: who, body: { status: 'published' } })
+    await fx.call('PATCH', '/api/t/posts/1', { actor: who, body: { title: 'Hello again' } })
+    await fx.call('DELETE', '/api/t/posts/1', { actor: who })
+    await fx.call('DELETE', '/api/t/posts/1?restore=1', { actor: who })
+    await fx.call('DELETE', '/api/t/posts/1?force=1', { actor: who })
     const rows = await fx.rows()
     expect(rows.map((r) => r['event'])).toEqual([
       'created',
@@ -84,7 +84,7 @@ describe.each(ENGINES)('capture on %s', (engine) => {
       body: `call with Bearer abcdefghijklmnop and ${jwt}; db postgres://app:hunter2pass@db/x; password=Sup3rSecret!`,
       meta: { password: 'nested-pass-55', nested: { apiKey: 'nested-key-66', ok: 'visible' } },
     })
-    await fx.call('PATCH', '/api/posts/1', {
+    await fx.call('PATCH', '/api/t/posts/1', {
       actor: actor('7'),
       body: { secret_note: 'hidden-changed-8e1d', api_token: 'tok-changed-0b7e' },
     })
@@ -118,11 +118,11 @@ describe.each(ENGINES)('capture on %s', (engine) => {
       },
     })
     await post(fx, { title: 'A', status: 'draft', owner_id: '7' })
-    await fx.call('PATCH', '/api/posts/1', {
+    await fx.call('PATCH', '/api/t/posts/1', {
       actor: actor('7'),
       body: { owner_id: '8', title: 'B' },
     })
-    await fx.call('PATCH', '/api/posts/1', { actor: actor('7'), body: { status: 'sent' } })
+    await fx.call('PATCH', '/api/t/posts/1', { actor: actor('7'), body: { status: 'sent' } })
     const rows = await fx.rows()
     expect(rows.map((r) => r['event'])).toEqual(['updated'])
     // No earlier entry (created isn't recorded): old is unknown, and said so.
@@ -147,7 +147,7 @@ describe.each(ENGINES)('capture on %s', (engine) => {
     const fx = await activityApp({ engine })
     await post(fx, { title: 'T', status: 's0' })
     for (let i = 1; i <= 6; i += 1)
-      await fx.call('PATCH', '/api/posts/1', { actor: actor('7'), body: { status: `s${i}` } })
+      await fx.call('PATCH', '/api/t/posts/1', { actor: actor('7'), body: { status: `s${i}` } })
     const updates = (await fx.rows()).filter((r) => r['event'] === 'updated').map(properties)
     updates.forEach((p, i) => {
       expect(p['changes']).toEqual({ status: { old: `s${i}`, new: `s${i + 1}` } })
@@ -184,7 +184,7 @@ describe('tenancy', () => {
     const fx = await activityApp({ tenancy: true })
     expect(
       (
-        await fx.call('POST', '/api/notes', {
+        await fx.call('POST', '/api/t/notes', {
           actor: actor('1', [], TENANT_A),
           body: { text: 'x' },
         })

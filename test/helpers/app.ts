@@ -382,19 +382,19 @@ export async function activityApp(options: ActivityAppOptions = {}): Promise<Act
   }
 }
 
-/** `/api/posts` routes writing through the ORM, as app code (or a ResourceController) would. */
+/** `/api/t/<table>` routes writing through the ORM, as app code (or a ResourceController) would. */
 function postRoutes(router: {
   post(path: string, action: (ctx: HttpContext) => Promise<Response>): unknown
   patch(path: string, action: (ctx: HttpContext) => Promise<Response>): unknown
   delete(path: string, action: (ctx: HttpContext) => Promise<Response>): unknown
 }): void {
   const modelFor = (ctx: HttpContext): TestModel => (ctx.param('table') === 'notes' ? Note : Post)
-  router.post('/{table}', async (ctx) => {
+  router.post('/t/{table}', async (ctx) => {
     const body = (await ctx.body()) as Record<string, unknown>
     const created = await modelFor(ctx).forceCreate(body)
     return Response.json({ id: created['id'] }, { status: 201 })
   })
-  router.patch('/{table}/{id}', async (ctx) => {
+  router.patch('/t/{table}/{id}', async (ctx) => {
     const body = (await ctx.body()) as Record<string, unknown>
     const model = modelFor(ctx)
     const row = await model.find(Number(ctx.param('id')))
@@ -405,7 +405,7 @@ function postRoutes(router: {
     })
     return Response.json({ ok: true })
   })
-  router.delete('/{table}/{id}', async (ctx) => {
+  router.delete('/t/{table}/{id}', async (ctx) => {
     const model = modelFor(ctx)
     const row = await model.withTrashed().find(Number(ctx.param('id')))
     if (row === undefined) return Response.json({}, { status: 404 })

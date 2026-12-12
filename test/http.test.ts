@@ -27,13 +27,13 @@ async function seed(fx: ActivityApp, tenant?: string): Promise<void> {
   const owner = actor('7', [], tenant)
   expect(
     (
-      await fx.call('POST', '/api/posts', {
+      await fx.call('POST', '/api/t/posts', {
         actor: owner,
         body: { title: 'Plan', status: 'draft', owner_id: '7', body: 'salary 100' },
       })
     ).status,
   ).toBe(201)
-  await fx.call('PATCH', '/api/posts/1', {
+  await fx.call('PATCH', '/api/t/posts/1', {
     actor: owner,
     body: { status: 'sent', body: 'salary 200' },
   })
@@ -101,7 +101,7 @@ describe('record history', () => {
   it('lets an admin read any record, and keeps a soft-deleted record’s history readable', async () => {
     const fx = await activityApp()
     await seed(fx)
-    await fx.call('DELETE', '/api/posts/1', { actor: actor('7') })
+    await fx.call('DELETE', '/api/t/posts/1', { actor: actor('7') })
     const { status, body } = await history(fx, '/api/activity/posts/1', actor('99', ['admin']))
     expect(status).toBe(200)
     expect((body['data'] as Entry[]).map((e) => e.event)).toEqual(['deleted', 'updated', 'created'])
@@ -110,7 +110,7 @@ describe('record history', () => {
   it('a hard-deleted record has no history page (nothing to authorize against)', async () => {
     const fx = await activityApp()
     await seed(fx)
-    await fx.call('DELETE', '/api/posts/1?force=1', { actor: actor('7') })
+    await fx.call('DELETE', '/api/t/posts/1?force=1', { actor: actor('7') })
     expect((await history(fx, '/api/activity/posts/1', actor('99', ['admin']))).status).toBe(404)
   })
 
@@ -139,7 +139,7 @@ describe('record history', () => {
     const fx = await activityApp()
     await seed(fx)
     for (let i = 0; i < 3; i += 1)
-      await fx.call('PATCH', '/api/posts/1', { actor: actor('7'), body: { status: `s${i}` } })
+      await fx.call('PATCH', '/api/t/posts/1', { actor: actor('7'), body: { status: `s${i}` } })
     const first = await history(fx, '/api/activity/posts/1?event=updated&limit=2', actor('7'))
     const page1 = first.body['data'] as Entry[]
     expect(page1.map((e) => e.event)).toEqual(['updated', 'updated'])
@@ -198,7 +198,7 @@ describe('feed', () => {
   it('filters strictly', async () => {
     const fx = await activityApp()
     await seed(fx)
-    await fx.call('POST', '/api/notes', { actor: actor('5'), body: { text: 'n' } })
+    await fx.call('POST', '/api/t/notes', { actor: actor('5'), body: { text: 'n' } })
     const auditor = actor('9', ['auditor'])
     const get = async (query: string): Promise<Entry[]> => {
       const answer = await fx.json('GET', `/api/activity${query}`, { actor: auditor })
