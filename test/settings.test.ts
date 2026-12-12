@@ -68,6 +68,7 @@ describe('resolveSettings', () => {
     ['not an object', 'x', /config\/activity\.ts must be an object/],
     ['an unknown key', { exept: [] }, /unknown setting "exept"/],
     ['a bad table', { models: { 'Posts;--': {} } }, /not a table name/],
+    ['itself', { models: { activity_log: {} } }, /may not list activity_log/],
     [
       'a bad model option',
       { models: { posts: { onl: [] } } },

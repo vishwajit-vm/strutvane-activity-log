@@ -143,6 +143,8 @@ function models(value: unknown): Readonly<Record<string, ModelSettings>> {
   for (const [table, options] of Object.entries(input)) {
     if (!TABLE_NAME.test(table))
       fail(`models has "${safe(table)}", which is not a table name (lowercase, digits, _)`)
+    // Its own writes would be recorded, each one writing another: the table would never stop growing.
+    if (table === 'activity_log') fail('models may not list activity_log itself')
     out[table] = model(table, options)
   }
   return Object.freeze(out)

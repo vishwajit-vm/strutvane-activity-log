@@ -74,6 +74,30 @@ describe('redactor', () => {
     )
   })
 
+  it('takes the whole credential after a sensitive key, and known key shapes', () => {
+    const basic = 'Authorization: Basic dXNlcjpwYXNzd29yZA==' // trufflehog:ignore
+    expect(redactor.text(basic)).toBe(`Authorization: ${REDACTED}`)
+    expect(redactor.text('password: correct horse battery staple\nnext line')).toBe(
+      `password: ${REDACTED}\nnext line`,
+    )
+    expect(redactor.text('authorization=Basic dXNlcjpwYXNz; ok=1')).toBe(
+      // trufflehog:ignore
+      `authorization=${REDACTED}; ok=1`,
+    )
+    const keys = [
+      ['sk', 'live', 'a1B2c3D4e5F6g7H8'].join('_'),
+      `AKIA${'Q'.repeat(16)}`,
+      `ghp_${'a'.repeat(36)}`,
+      `xoxb-${'1'.repeat(12)}-abc`,
+    ]
+    for (const key of keys) expect(redactor.text(`key ${key} end`)).toBe(`key ${REDACTED} end`)
+    const pem = ['-----BEGIN PRIVATE KEY-----', 'MIIEvQIBADANBg', '-----END PRIVATE KEY-----'].join(
+      '\n',
+    )
+    expect(redactor.text(`before\n${pem}\nafter`)).toBe(`before\n${REDACTED}\nafter`)
+    expect(redactor.text('-----BEGIN RSA PRIVATE KEY-----\nMIIE cut')).toBe(REDACTED)
+  })
+
   it('bounds strings, depth, items and the total budget', () => {
     const small = createRedactor({ maxString: 10, maxDepth: 2, maxItems: 2, maxChars: 25 })
     expect(small.text('x'.repeat(50))).toBe(`${'x'.repeat(10)}${ELIDED}`)
@@ -133,6 +157,16 @@ describe('changes', () => {
     expect(snapshotOf({ title: 'A', status: 's' }, rules({ except: new Set(['title']) }))).toEqual({
       status: 's',
     })
+  })
+
+  it('stores real columns only, never loaded relations or counts', () => {
+    const columns = new Set(['id', 'title', 'customer_id'])
+    expect(
+      snapshotOf(
+        { title: 'A', customer_id: 3, customer: { credit_limit: 9 }, lines_count: 4 },
+        rules({ columns }),
+      ),
+    ).toEqual({ title: 'A', customer_id: 3 })
   })
 
   it('elides a snapshot that is too large, keeping names', () => {

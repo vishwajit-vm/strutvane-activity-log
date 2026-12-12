@@ -4,7 +4,9 @@
  *
  * - **Feed:** `viewAny` on the policy target `ActivityLog` (`app/policies/activity-log.policy.ts`,
  *   or `registry.register({ name: 'ActivityLog' }, policy)`). No such policy denies.
- * - **Record history:** `view` on the live record, through the subject model's policy.
+ * - **Record history:** `view` on the live record, through the subject model's policy; for a
+ *   soft-deleted record also `restore` (the framework's own controllers bind trashed rows only
+ *   for `restore`).
  * - **Field-level read rules:** the subject policy's `readableFields(user)`, unless its
  *   `before(user, 'view')` is `true` (an administrator reads everything, as on the record itself).
  *   A policy that throws, or answers something that isn't a list of names, shows no field.
@@ -37,20 +39,21 @@ export async function mayReadFeed(
 }
 
 /**
- * May `user` view `record` of the model named `modelName`? No policy, no `view`, or an error
- * denies.
+ * May `user` do `ability` (`view`, `restore`) to `record` of the model named `modelName`? No
+ * policy, no such method, or an error denies.
  *
  * @example
- * await mayViewRecord(registry, 'Invoice', ctx.user, invoice)
+ * await mayOnRecord(registry, 'Invoice', 'view', ctx.user, invoice)
  */
-export async function mayViewRecord(
+export async function mayOnRecord(
   registry: PolicyRegistry,
   modelName: string,
+  ability: 'view' | 'restore',
   user: AuthUser | null,
   record: object,
 ): Promise<boolean> {
   try {
-    return (await registry.allows({ name: modelName }, 'view', user, record)) === true
+    return (await registry.allows({ name: modelName }, ability, user, record)) === true
   } catch {
     return false
   }

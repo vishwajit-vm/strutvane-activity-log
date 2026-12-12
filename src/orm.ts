@@ -44,6 +44,8 @@ export interface RowModel {
   query(): RowQuery
   forceCreate(input: Readonly<Record<string, unknown>>): Promise<ModelRow>
   metadata(): { readonly softDeletes?: boolean }
+  /** The table's facts from the app's schema snapshot (its real columns, soft deletes). */
+  info(): { readonly columns: ReadonlyMap<string, unknown>; readonly softDeletes: boolean }
   /** The connection the model uses right now (the current app's). */
   connection(): Connection
 }

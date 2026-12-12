@@ -78,7 +78,8 @@ GET /api/activity?subject_type=invoices&event=updated&causer_id=7&since=2026-12-
 ```
 
 - **Deny by default.** A record you may not view, a missing one, another tenant's and an unlisted table all answer the same `404 activity_log_not_found`. Guests get `401`, readers without the feed grant `403 activity_log_forbidden`.
-- **Field rules apply.** If the model's policy has `readableFields(user)`, changes to other fields are left out.
+- **Field rules apply.** If the model's policy has `readableFields(user)`, changes to other fields are left out (and so are a custom entry's other properties and its description).
+- **Trashed records** need the policy's `restore` as well as `view`.
 - **Tenant-scoped.** Every read and write is limited to the request's tenant by the ORM and, on PostgreSQL, by row-level security.
 - **Strict queries.** Unknown or repeated parameters, bad cursors and bad dates are `400 activity_log_invalid_query`. Filters: `subject_type`, `subject_id`, `causer_id`, `event`, `log`, `since`, `until` (ISO 8601 or epoch ms), `cursor`, `limit` (1–100).
 
@@ -88,6 +89,7 @@ Grant the feed:
 // app/policies/activity-log.policy.ts
 export default class ActivityLogPolicy {
   viewAny(user: AuthUser | null): boolean {
+    // With teams, check the role in the current team.
     return user !== null && user.roles.includes('auditor')
   }
 }
@@ -102,6 +104,7 @@ Entries older than `retentionDays` are deleted per tenant as new ones are writte
 - Entries are written **after** the change commits (the framework's model events are after-commit), so a crash between the two can lose an entry.
 - Old values come from the log's previous entry for the record; for rows older than the log, `old` is absent and the entry says `"old_known": false`.
 - Mass updates (`Post.where(…)`) emit no model events, so they aren't recorded (as in Laravel).
+- With teams, changes to global (shared) tables are not recorded.
 - No UI yet, and no tamper-evident hash chain (RFC §10).
 
 ## Development

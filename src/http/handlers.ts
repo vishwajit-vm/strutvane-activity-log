@@ -22,8 +22,8 @@ import type { Logger } from '@strutvane/framework/contracts'
 import type { AttributeChange } from '../changes.ts'
 import { ActivityLogError, isActivityLogError, isTenantRequired } from '../errors.ts'
 import { KEY_TEXT, modelNameFor } from '../names.ts'
-import { type RowModel, rowModel } from '../orm.ts'
-import { mayReadFeed, mayViewRecord, readableFields } from '../policy.ts'
+import { type ModelRow, type RowModel, rowModel } from '../orm.ts'
+import { mayOnRecord, mayReadFeed, readableFields } from '../policy.ts'
 import type { ActivitySettings } from '../settings.ts'
 import type { ActivityStore, EntryPage, StoredEntry } from '../store.ts'
 import { parseFeedQuery, parseHistoryQuery } from './query.ts'
@@ -147,10 +147,29 @@ export function createHandlers(options: HandlerOptions): ActivityHandlers {
         const query = parseHistoryQuery(ctx.query)
         if (!Object.hasOwn(options.settings.models, table) || !KEY_TEXT.test(id))
           throw new ActivityLogError('activity_log_not_found')
-        const record = await subjectModel(table).query().withTrashed().find(keyValue(id))
-        if (record === undefined) throw new ActivityLogError('activity_log_not_found')
-        if (!(await mayViewRecord(options.policies(), modelName(table), ctx.user, record)))
+        // Every failure before the page is read (no tenant, a key the engine can't compare, a
+        // broken policy) is the same 404: the answer must not say which tables are recorded.
+        let record: ModelRow | undefined
+        try {
+          record = await subjectModel(table).query().withTrashed().find(keyValue(id))
+        } catch (error) {
+          if (!isTenantRequired(error))
+            options.logger.warn('activity-log: a subject could not be loaded', {
+              table,
+              error: error instanceof Error ? error.name : typeof error,
+            })
           throw new ActivityLogError('activity_log_not_found')
+        }
+        if (record === undefined) throw new ActivityLogError('activity_log_not_found')
+        const registry = options.policies()
+        const name = modelName(table)
+        // A trashed record is bound only for `restore` by the framework's own controllers, so its
+        // history needs `restore` too: `view` alone may be written for live records only.
+        const trashed = record['deleted_at'] !== null && record['deleted_at'] !== undefined
+        const allowed =
+          (await mayOnRecord(registry, name, 'view', ctx.user, record)) &&
+          (!trashed || (await mayOnRecord(registry, name, 'restore', ctx.user, record)))
+        if (!allowed) throw new ActivityLogError('activity_log_not_found')
         const page = await options.store.page(
           { ...query.filters, subjectType: table, subjectId: id },
           query.cursor,
@@ -168,7 +187,9 @@ function keyValue(id: string): string | number {
 
 /**
  * An entry as served: the snapshot is never part of it, and changes to fields the reader may not
- * read are left out.
+ * read are left out. When the subject's policy limits the readable fields, the same limit applies
+ * to a custom entry's properties, and its free-text description (which could quote anything) is
+ * left out.
  *
  * @example
  * view(entry, ['status'])
@@ -193,12 +214,19 @@ export function view(entry: StoredEntry, readable: readonly string[] | undefined
         ? null
         : { type: entry.causerType, id: entry.causerId },
     request_id: entry.requestId ?? null,
-    description: entry.description ?? null,
+    description: readable === undefined ? (entry.description ?? null) : null,
     changes,
     ...(p.old_known === false ? { old_known: false as const } : {}),
     ...(typeof p.soft === 'boolean' ? { soft: p.soft } : {}),
     ...(p.truncated === true ? { truncated: true as const } : {}),
-    ...(p.custom === undefined ? {} : { properties: p.custom }),
+    ...(p.custom === undefined ? {} : { properties: limited(p.custom, readable) }),
     logged_at: new Date(entry.loggedAt).toISOString(),
   }
+}
+
+/** Custom properties limited to the readable fields (anything that isn't an object goes). */
+function limited(custom: unknown, readable: readonly string[] | undefined): unknown {
+  if (readable === undefined) return custom
+  if (typeof custom !== 'object' || custom === null || Array.isArray(custom)) return {}
+  return Object.fromEntries(Object.entries(custom).filter(([name]) => readable.includes(name)))
 }

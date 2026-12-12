@@ -69,6 +69,8 @@ import type { AuthUser } from '@strutvane/framework'
 export default class ActivityLogPolicy {
   viewAny(user: AuthUser | null): boolean {
     // For example: return user !== null && user.roles.includes('auditor')
+    // With teams, check the role the user holds in the current team: the feed shows that
+    // team's entries, and a role from another team must not open it.
     void user
     return false
   }
@@ -83,9 +85,11 @@ export default class ActivityLogPolicy {
  * @example
  * await fs.write(MIGRATION_PATH, migrationSource(false))
  */
-export function migrationSource(tenancy: boolean): string {
-  const tenant = tenancy ? '        t.tenant()\n' : ''
-  const lead = tenancy ? "'tenant_id', " : ''
+export function migrationSource(tenancy: boolean, column = 'tenant_id'): string {
+  if (!/^[a-z][a-z0-9_]{0,62}$/.test(column))
+    throw new TypeError('The tenant column must be a lowercase column name, such as tenant_id.')
+  const tenant = tenancy ? `        t.tenant('${column}')\n` : ''
+  const lead = tenancy ? `'${column}', ` : ''
   return `import { migration } from '@strutvane/framework/schema'
 
 // The activity log's table (@strutvane/activity-log): one row per recorded change or activity()

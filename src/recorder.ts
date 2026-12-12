@@ -23,16 +23,24 @@
  */
 import type { ActorStamp, DomainEvent, Logger } from '@strutvane/framework/contracts'
 import { currentContext } from '@strutvane/framework/core'
-import { modelEventName, runWithTenant } from '@strutvane/framework/database'
+import { currentTenant, modelEventName, runWithTenant } from '@strutvane/framework/database'
 import { bounded, buildChange, type CaptureRules } from './changes.ts'
 import { ActivityLogError, isTenantRequired } from './errors.ts'
 import { EVENT_NAME, isAttributeName, keyText, LOG_NAME, TABLE_NAME } from './names.ts'
+import { rowModel } from './orm.ts'
 import type { Redactor } from './redact.ts'
 import type { ActivitySettings, ModelVerb } from './settings.ts'
 import type { ActivityStore, NewEntry } from './store.ts'
 
 /** Longest description stored, in characters (the column is `VARCHAR(255)`). */
 export const MAX_DESCRIPTION = 255
+
+const NO_TENANT_WARNING =
+  'activity-log: changes of this table are not recorded, they have no tenant'
+const NO_TENANT_FIELDS = (table: string): Readonly<Record<string, unknown>> => ({
+  table,
+  hint: 'In a tenancy app activity_log is a tenant table; a global table has no tenant to file its changes under.',
+})
 
 const CAUSER_TYPE = /^[a-z][a-z0-9_-]{0,31}$/
 const REQUEST_ID = /^[A-Za-z0-9._:-]{1,64}$/
@@ -155,10 +163,11 @@ export class ActivityRecorder {
    * await recorder.record('invoices', 'updated', event)
    */
   async record(table: string, verb: ModelVerb, event: DomainEvent<string, unknown>): Promise<void> {
-    const rules = this.#rules.get(table)
     const payload = modelPayload(event.payload)
     // Two tables can share a singular (`news`/`new`): only this table's events belong here.
-    if (rules === undefined || payload === undefined || payload.table !== table) return
+    if (payload === undefined || payload.table !== table) return
+    const rules = this.#rulesFor(table)
+    if (rules === undefined) return
     const subjectId = keyText(payload.key)
     if (subjectId === undefined) {
       this.#warnOnce(
@@ -172,6 +181,19 @@ export class ActivityRecorder {
       return
     }
     const tenantId = event.tenantId
+    const ambient = currentTenant()
+    // A tenant model's event carries its tenant. One without (a global table) is shared data: in
+    // a tenancy app it is not filed under whichever tenant the request happens to be in, or that
+    // tenant's readers would see changes to rows of others (users of other teams). And an event
+    // naming a tenant other than the one this code runs in is not ours to file.
+    if (
+      tenantId === undefined
+        ? this.#tenancy(ambient)
+        : ambient !== undefined && ambient !== tenantId
+    ) {
+      this.#warnOnce(`tenant:${table}`, NO_TENANT_WARNING, NO_TENANT_FIELDS(table))
+      return
+    }
     const causer = stamp(event.actor ?? contextActor())
     const requestId = currentRequestId()
     const chainKey = `${tenantId ?? '-'}|${table}|${subjectId}`
@@ -312,14 +334,7 @@ export class ActivityRecorder {
       await work()
     } catch (error) {
       if (isTenantRequired(error)) {
-        this.#warnOnce(
-          `tenant:${table}`,
-          'activity-log: changes of this table are not recorded, they have no tenant',
-          {
-            table,
-            hint: 'In a tenancy app activity_log is a tenant table; a global table has no tenant to file its changes under.',
-          },
-        )
+        this.#warnOnce(`tenant:${table}`, NO_TENANT_WARNING, NO_TENANT_FIELDS(table))
         return
       }
       const now = Date.now()
@@ -332,6 +347,35 @@ export class ActivityRecorder {
         hint: 'Check that node strut migrate created activity_log; the change itself was saved.',
       })
     }
+  }
+
+  /** Is tenancy on? The app's config says so, or a tenant scope is active right now. */
+  #tenancy(ambient: string | undefined): boolean {
+    return this.#options.tenantColumn !== undefined || ambient !== undefined
+  }
+
+  /** The rules for a table, with its real columns read once from the schema snapshot. */
+  #rulesFor(table: string): CaptureRules | undefined {
+    const rules = this.#rules.get(table)
+    if (rules === undefined || rules.columns !== undefined) return rules
+    let columns: ReadonlySet<string>
+    try {
+      columns = new Set(rowModel(table).info().columns.keys())
+    } catch (error) {
+      this.#warnOnce(
+        `schema:${table}`,
+        'activity-log: a table in config/activity.ts is not in the schema',
+        {
+          table,
+          error: error instanceof Error ? error.name : typeof error,
+          hint: 'Run node strut migrate, or remove the table from models.',
+        },
+      )
+      return undefined
+    }
+    const complete = { ...rules, columns }
+    this.#rules.set(table, complete)
+    return complete
   }
 
   #warnOnce(key: string, message: string, fields: Readonly<Record<string, unknown>>): void {

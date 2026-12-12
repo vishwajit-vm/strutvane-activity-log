@@ -158,12 +158,15 @@ export const Post: TestModel = (Model as unknown as UntypedModel)('posts', {
 /** `notes`: a global table in the tenancy variant. */
 export const Note: TestModel = (Model as unknown as UntypedModel)('notes')
 
-/** The default post policy: owners and admins view; `limited` readers see `status` only. */
+/** The default post policy: owners and admins view, admins restore; `limited` readers see `status` only. */
 export const postPolicy: Policy<PostRow> = {
   view(user: AuthUser | null, post: PostRow): boolean {
     if (user === null) return false
     const roles = (user as Actor).roles
     return roles.includes('admin') || post['owner_id'] === String(user.id)
+  },
+  restore(user: AuthUser | null): boolean {
+    return user !== null && (user as Actor).roles.includes('admin')
   },
   readableFields(user: AuthUser | null): readonly string[] | undefined {
     return user !== null && (user as Actor).roles.includes('limited') ? ['status'] : undefined

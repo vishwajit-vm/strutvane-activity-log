@@ -180,7 +180,7 @@ describe('tenancy', () => {
     ).toHaveLength(1)
   })
 
-  it('files a global row changed in a request under the request tenant', async () => {
+  it('does not file a global row changed in a request under the request tenant', async () => {
     const fx = await activityApp({ tenancy: true })
     expect(
       (
@@ -190,9 +190,30 @@ describe('tenancy', () => {
         })
       ).status,
     ).toBe(201)
-    const [row] = await fx.rows()
-    expect(row?.['tenant_id']).toBe(TENANT_A)
-    expect(row?.['subject_type']).toBe('notes')
+    expect(await fx.rows()).toEqual([])
+    expect(fx.logger.messages('warn')).toContain(
+      'activity-log: changes of this table are not recorded, they have no tenant',
+    )
+  })
+
+  it('drops an event naming another tenant than the one the code runs in', async () => {
+    const fx = await activityApp({ tenancy: true })
+    const { runWithTenant } = await import('@strutvane/framework/database')
+    const recorder = fx.app.make(ActivityRecorderToken)
+    await fx.app.run(() =>
+      runWithTenant(TENANT_A, () =>
+        recorder.record('posts', 'created', {
+          id: 'e',
+          type: 'post.created',
+          version: 1,
+          payload: { table: 'posts', key: 1, record: { title: 'forged' } },
+          occurredAt: new Date().toISOString(),
+          idempotencyKey: 'e',
+          tenantId: TENANT_B,
+        }),
+      ),
+    )
+    expect(await fx.rows()).toEqual([])
   })
 })
 

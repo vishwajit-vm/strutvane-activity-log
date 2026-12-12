@@ -58,7 +58,7 @@ export {
   REFUSED_NAMES,
   TABLE_NAME,
 } from './names.ts'
-export { ACTIVITY_LOG_TARGET, mayReadFeed, mayViewRecord, readableFields } from './policy.ts'
+export { ACTIVITY_LOG_TARGET, mayOnRecord, mayReadFeed, readableFields } from './policy.ts'
 export {
   ActivityRecorder,
   type ActivitySubject,

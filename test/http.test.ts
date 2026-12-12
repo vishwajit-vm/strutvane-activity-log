@@ -98,13 +98,15 @@ describe('record history', () => {
     expect((await history(broken, '/api/activity/posts/1', actor('7'))).status).toBe(404)
   })
 
-  it('lets an admin read any record, and keeps a soft-deleted record’s history readable', async () => {
+  it('lets an admin read any record, and a soft-deleted one only with restore', async () => {
     const fx = await activityApp()
     await seed(fx)
     await fx.call('DELETE', '/api/t/posts/1', { actor: actor('7') })
     const { status, body } = await history(fx, '/api/activity/posts/1', actor('99', ['admin']))
     expect(status).toBe(200)
     expect((body['data'] as Entry[]).map((e) => e.event)).toEqual(['deleted', 'updated', 'created'])
+    // The owner may view the live record, but not restore it: its trashed history is hidden.
+    expect((await history(fx, '/api/activity/posts/1', actor('7'))).status).toBe(404)
   })
 
   it('a hard-deleted record has no history page (nothing to authorize against)', async () => {
@@ -171,6 +173,30 @@ describe('record history', () => {
       expect(answer.body['code']).toBe('activity_log_invalid_query')
       expect(String(answer.body['detail'])).not.toContain('evil')
     }
+  })
+})
+
+describe('custom entries and field rules', () => {
+  it('limits custom properties to the readable fields and hides the description', async () => {
+    const fx = await activityApp()
+    await seed(fx)
+    const { activity } = await import('../src/activity.ts')
+    await fx.app.run(() =>
+      activity('salary.reviewed', {
+        subject: { type: 'posts', id: 1 },
+        properties: { salary: 120000, status: 'ok' },
+        description: 'salary set to 120000',
+      }),
+    )
+    const limited = await history(fx, '/api/activity/posts/1', actor('7', ['limited']))
+    const [entry] = limited.body['data'] as Entry[]
+    expect(entry?.['properties']).toEqual({ status: 'ok' })
+    expect(entry?.['description']).toBeNull()
+    expect(JSON.stringify(limited.body)).not.toContain('120000')
+    const full = await history(fx, '/api/activity/posts/1', actor('7'))
+    const [all] = full.body['data'] as Entry[]
+    expect(all?.['properties']).toEqual({ salary: 120000, status: 'ok' })
+    expect(all?.['description']).toBe('salary set to 120000')
   })
 })
 
@@ -268,7 +294,8 @@ describe('tenancy (attack-style)', () => {
     const feed = await fx.json('GET', '/api/activity', { actor: platform })
     expect(feed.status).toBe(403)
     expect(feed.body['code']).toBe('activity_log_tenant_required')
-    expect((await history(fx, '/api/activity/posts/1', platform)).status).toBe(403)
+    // The history path says 404 instead: it must not reveal which tables are recorded.
+    expect((await history(fx, '/api/activity/posts/1', platform)).status).toBe(404)
   })
 })
 

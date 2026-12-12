@@ -10,7 +10,8 @@
  *
  * What is loggable, in order: the attribute name is an identifier (`isAttributeName`); it is in
  * the model's `only` list (when there is one); it is not in `except` or the global `ignore` list;
- * it is not the key (`id`, already the subject) or the tenant column. Values then go through the redactor. Hidden columns never arrive:
+ * it is not the key (`id`, already the subject) or the tenant column; it is one of the table's
+ * real columns (never a loaded relation or count). Values then go through the redactor. Hidden columns never arrive:
  * the event's `record` is the model's `toJSON()`.
  *
  * @module
@@ -66,6 +67,12 @@ export type Snapshot = Readonly<Record<string, unknown>>
  * const rules: CaptureRules = { only: undefined, except: new Set(), ignore: new Set(['updated_at']), tenantColumn: 'tenant_id', redactor }
  */
 export interface CaptureRules {
+  /**
+   * The table's real columns. A model's `toJSON()` also carries loaded relations and counts
+   * (`customer`, `lines_count`): those belong to other models and their policies, so only real
+   * columns are ever stored. `undefined` (unit tests) skips this check.
+   */
+  readonly columns?: ReadonlySet<string> | undefined
   readonly only: ReadonlySet<string> | undefined
   readonly except: ReadonlySet<string>
   readonly ignore: ReadonlySet<string>
@@ -104,6 +111,7 @@ export interface BuiltChange {
  */
 export function isLoggable(name: string, rules: CaptureRules): boolean {
   if (!isAttributeName(name)) return false
+  if (rules.columns !== undefined && !rules.columns.has(name)) return false
   if (rules.only !== undefined && !rules.only.has(name)) return false
   if (rules.except.has(name) || rules.ignore.has(name)) return false
   // The key is the entry's subject_id already; the tenant column is the entry's own column.

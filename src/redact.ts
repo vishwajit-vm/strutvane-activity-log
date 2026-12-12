@@ -72,6 +72,16 @@ const JWT = /\beyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*/g
 /** A bearer credential of at least 8 characters (shorter is a word, not a token). */
 const BEARER = /\b(Bearer)\s+[A-Za-z0-9._~+/=-]{8,}/gi
 const URL_CREDENTIALS = /\b([a-z][a-z0-9+.-]*:\/\/)([^\s:@/]+):([^\s@/]+)@/gi
+/** A PEM private key block (to its END line, or to the end of the scanned text). */
+const PEM =
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g
+/**
+ * Well-known API key shapes: Stripe-style `sk_live_…`, AWS access key ids, GitHub and Slack tokens.
+ */
+const PROVIDER_KEYS =
+  /\b(?:(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{10,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,})/g
+/** Authorization schemes whose credential is the word after them. */
+const SCHEME = /^(?:Basic|Bearer|Digest|Token|Negotiate|NTLM)$/i
 /**
  * The key half of a `key=value` / `key: value` / `"key":"value"` pair. The lookbehind lets a key
  * start only at a word boundary, so long runs of letters are scanned once; the value is read
@@ -100,6 +110,8 @@ export function createRedactor(options: RedactOptions = {}): Redactor {
     const head = input.length > max * 2 + 256 ? input.slice(0, max * 2 + 256) : input
     const redacted = redactPairs(
       head
+        .replace(PEM, REDACTED)
+        .replace(PROVIDER_KEYS, REDACTED)
         .replace(JWT, REDACTED)
         .replace(BEARER, (_m, scheme: string) => `${scheme} ${REDACTED}`)
         .replace(
@@ -157,6 +169,10 @@ export function createRedactor(options: RedactOptions = {}): Redactor {
 /**
  * Redact the values of `key=value`-style pairs whose key is sensitive. After a pair whose key
  * isn't, the scan goes on inside its value.
+ *
+ * How much of a sensitive pair's value goes: a quoted value whole; after `key:` (a header or
+ * `password: correct horse battery staple`) the rest of the line; after `key=` one word, plus the
+ * credential after it when that word is an authorization scheme (`Authorization=Basic dXNl…`).
  */
 function redactPairs(input: string, isSensitive: (key: string) => boolean): string {
   const keys = new RegExp(PAIR_KEY.source, 'g')
@@ -169,8 +185,17 @@ function redactPairs(input: string, isSensitive: (key: string) => boolean): stri
     values.lastIndex = keyEnd
     const value = values.exec(input)
     if (value === null) continue
+    let end = keyEnd + value[0].length
+    const quoted = value[0].startsWith('"') || value[0].startsWith("'")
+    if (!quoted && (match[3] ?? '').includes(':')) {
+      const newline = input.indexOf('\n', keyEnd)
+      end = newline === -1 ? input.length : newline
+    } else if (!quoted && SCHEME.test(value[0])) {
+      const credential = /^\s+[^\s,;&)}\]]+/.exec(input.slice(end))
+      if (credential !== null) end += credential[0].length
+    }
     out += `${input.slice(copied, keyEnd)}${REDACTED}`
-    copied = keyEnd + value[0].length
+    copied = end
     keys.lastIndex = copied
   }
   return out + input.slice(copied)

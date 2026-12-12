@@ -12,6 +12,7 @@ import {
   CONFIG_SOURCE,
   MIGRATION_FILE_NAME,
   MIGRATION_PATH,
+  migrationSource,
   POLICY_PATH,
   POLICY_SOURCE,
 } from '../src/install/stubs.ts'
@@ -36,15 +37,16 @@ export default { app } satisfies ConfigFiles
 /** The skeleton's own config/tenancy.ts (its comment mentions `enabled: true`). */
 const TENANCY = (
   enabled: boolean,
+  column = 'tenant_id',
 ): string => `// Teams are off. The installer writes \`enabled: true\` when you answer yes to teams.
 /* enabled: true in a block comment too */
 export default {
   enabled: ${enabled},
-  column: 'tenant_id',
+  column: '${column}',
 }
 `
 
-function skeleton(tenancy?: boolean): string {
+function skeleton(tenancy?: boolean, column?: string): string {
   const root = tempDir('activity-log-install-')
   for (const dir of [
     'bootstrap',
@@ -55,7 +57,8 @@ function skeleton(tenancy?: boolean): string {
     mkdirSync(join(root, dir), { recursive: true })
   writeFileSync(join(root, 'bootstrap', 'providers.ts'), PROVIDERS)
   writeFileSync(join(root, 'config', 'index.ts'), CONFIG_INDEX)
-  if (tenancy !== undefined) writeFileSync(join(root, 'config', 'tenancy.ts'), TENANCY(tenancy))
+  if (tenancy !== undefined)
+    writeFileSync(join(root, 'config', 'tenancy.ts'), TENANCY(tenancy, column))
   writeFileSync(join(root, '.env'), 'APP_NAME=Blog\n')
   writeFileSync(join(root, '.env.example'), 'APP_NAME=\n')
   writeFileSync(join(root, 'package.json'), '{ "name": "blog", "private": true }\n')
@@ -72,7 +75,7 @@ describe('installer', () => {
     expect(read(root, CONFIG_PATH)).toBe(CONFIG_SOURCE)
     expect(read(root, POLICY_PATH)).toBe(POLICY_SOURCE)
     expect(read(root, MIGRATION_PATH)).toContain("'activity_log'")
-    expect(read(root, MIGRATION_PATH)).not.toContain('t.tenant()')
+    expect(read(root, MIGRATION_PATH)).not.toContain('t.tenant(')
     expect(read(root, '.env')).toMatch(/^ACTIVITY_LOG_ENABLED=true$/m)
     expect(read(root, '.env.example')).toMatch(/^ACTIVITY_LOG_RETENTION_DAYS=365$/m)
     expect(read(root, 'bootstrap/providers.ts')).toContain(
@@ -88,16 +91,27 @@ describe('installer', () => {
   it('detects tenancy from config/tenancy.ts, ignoring comments; an answer wins', async () => {
     const on = skeleton(true)
     await runInstaller(installer, { projectRoot: on })
-    expect(read(on, MIGRATION_PATH)).toContain('t.tenant()')
+    expect(read(on, MIGRATION_PATH)).toContain("t.tenant('tenant_id')")
     expect(read(on, MIGRATION_PATH)).toContain(
       "t.index(['tenant_id', 'subject_type', 'subject_id'])",
     )
     const off = skeleton(false)
     await runInstaller(installer, { projectRoot: off })
-    expect(read(off, MIGRATION_PATH)).not.toContain('t.tenant()')
+    expect(read(off, MIGRATION_PATH)).not.toContain('t.tenant(')
     const forced = skeleton(false)
     await runInstaller(installer, { projectRoot: forced, answers: { tenancy: true } })
-    expect(read(forced, MIGRATION_PATH)).toContain('t.tenant()')
+    expect(read(forced, MIGRATION_PATH)).toContain("t.tenant('tenant_id')")
+  })
+
+  it('uses the app’s tenant column', async () => {
+    const root = skeleton(true, 'team_id')
+    await runInstaller(installer, { projectRoot: root })
+    expect(read(root, MIGRATION_PATH)).toContain("t.tenant('team_id')")
+    expect(read(root, MIGRATION_PATH)).toContain("t.index(['team_id', 'logged_at'])")
+    const replay = await replayInSandbox(join(root, 'database', 'migrations'))
+    const table = replay.state.tables.find((t) => t.name === 'activity_log')
+    expect(table?.columns.find((c) => c.tenant === true)?.name).toBe('team_id')
+    expect(() => migrationSource(true, "x'); drop")).toThrow(/lowercase column name/)
   })
 
   it('is idempotent and keeps the app’s own files', async () => {
