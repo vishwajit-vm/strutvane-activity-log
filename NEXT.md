@@ -12,6 +12,12 @@ Branch: `feat/activity-log-0.1` (from `origin/main`, which held only README and 
 - `activity:prune` (scheduled daily), installer (tenancy detection, AppPatcher), README.
 - Tests: SQLite + PGlite, RLS with a non-owner role on PGlite, attack-style suites, fuzzed parsers, type tests.
 
+- Security review (security-reviewer agent): 0 critical, 0 high; the medium and low findings fixed in c628364 and the follow-up commit, each with a regression test (see RFC §5, §6, §11). A re-review confirmed the fixes; one documented 0.1 limit remains (RFC §9 gap 6).
+
+## Results (agent-reported, not yet re-run by the coordinator)
+- `npm run ci` 3x green at c641198 (113 tests) and at c628364 (119 tests); re-run 3x after the follow-up commit (see the final report).
+- Coverage after the follow-up: statements 97.2, branches 94.5.
+
 ## How to verify
 - `npm ci` then `npm run ci` (3x green before any PR).
 

@@ -300,6 +300,19 @@ describe('tenancy (attack-style)', () => {
 })
 
 describe('availability', () => {
+  it('answers a key the engine refuses with the same 404, warning at most once a minute', async () => {
+    const fx = await activityApp({ engine: 'pglite' })
+    await seed(fx)
+    for (const path of ['/api/activity/posts/not-a-number', '/api/activity/posts/also-bad']) {
+      const answer = await history(fx, path, actor('99', ['admin']))
+      expect(answer.status).toBe(404)
+      expect(answer.body['code']).toBe('activity_log_not_found')
+    }
+    expect(
+      fx.logger.messages('warn').filter((m) => m === 'activity-log: a subject could not be loaded'),
+    ).toHaveLength(1)
+  })
+
   it('answers 503 when the table is missing, and logs without data', async () => {
     const fx = await activityApp({ tables: false })
     const answer = await fx.json('GET', '/api/activity', { actor: actor('9', ['auditor']) })

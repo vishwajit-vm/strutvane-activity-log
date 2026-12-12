@@ -84,6 +84,10 @@ describe('redactor', () => {
       // trufflehog:ignore
       `authorization=${REDACTED}; ok=1`,
     )
+    expect(redactor.text('password = correct horse battery\nnext')).toBe(
+      `password = ${REDACTED}\nnext`,
+    )
+    expect(redactor.text('password=one two')).toBe(`password=${REDACTED} two`)
     const keys = [
       ['sk', 'live', 'a1B2c3D4e5F6g7H8'].join('_'),
       `AKIA${'Q'.repeat(16)}`,

@@ -84,6 +84,7 @@ export interface EntryView {
  */
 export function createHandlers(options: HandlerOptions): ActivityHandlers {
   const subjects = new Map<string, RowModel>()
+  let lastLoadWarning = Number.NEGATIVE_INFINITY
   const subjectModel = (table: string): RowModel => {
     let model = subjects.get(table)
     if (model === undefined) {
@@ -153,11 +154,15 @@ export function createHandlers(options: HandlerOptions): ActivityHandlers {
         try {
           record = await subjectModel(table).query().withTrashed().find(keyValue(id))
         } catch (error) {
-          if (!isTenantRequired(error))
+          // At most once a minute: a client can cause this at will (a malformed key).
+          const now = Date.now()
+          if (!isTenantRequired(error) && now - lastLoadWarning >= 60_000) {
+            lastLoadWarning = now
             options.logger.warn('activity-log: a subject could not be loaded', {
               table,
               error: error instanceof Error ? error.name : typeof error,
             })
+          }
           throw new ActivityLogError('activity_log_not_found')
         }
         if (record === undefined) throw new ActivityLogError('activity_log_not_found')
