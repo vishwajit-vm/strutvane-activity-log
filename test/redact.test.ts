@@ -63,9 +63,8 @@ describe('redactor', () => {
     expect(redactor.text(`a ${jwt} b`)).toBe(`a ${REDACTED} b`)
     expect(redactor.text('sent Bearer abcdef0123456789 here')).toBe(`sent Bearer ${REDACTED} here`)
     expect(redactor.text('Authorization: Bearer abcdef0123456789')).not.toContain('abcdef')
-    expect(redactor.text('postgres://app:pw-1234@db:5432/x')).toBe(
-      `postgres://app:${REDACTED}@db:5432/x`,
-    )
+    const dbUrl = 'postgres://app:pw-1234@db:5432/x' // trufflehog:ignore
+    expect(redactor.text(dbUrl)).toBe(`postgres://app:${REDACTED}@db:5432/x`)
     expect(redactor.text('retry with password="p a s s" and user=bob')).toBe(
       `retry with password=${REDACTED} and user=bob`,
     )

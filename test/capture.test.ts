@@ -81,7 +81,7 @@ describe.each(ENGINES)('capture on %s', (engine) => {
       secret_note: 'hidden-by-the-model-7f3a',
       api_token: 'tok-secret-by-name-91c2',
       email: 'someone@example.test',
-      body: `call with Bearer abcdefghijklmnop and ${jwt}; db postgres://app:hunter2pass@db/x; password=Sup3rSecret!`,
+      body: `call with Bearer abcdefghijklmnop and ${jwt}; db postgres://app:hunter2pass@db/x; password=Sup3rSecret!`, // trufflehog:ignore
       meta: { password: 'nested-pass-55', nested: { apiKey: 'nested-key-66', ok: 'visible' } },
     })
     await fx.call('PATCH', '/api/t/posts/1', {
