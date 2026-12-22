@@ -1,0 +1,144 @@
+{
+  "name": "@strutvane/activity-log",
+  "version": "0.0.0",
+  "description": "Per-record change history and an activity feed for Strutvane apps, like spatie/laravel-activitylog: who changed what (old and new values), redacted, tenant-scoped and authorized through the app's policies.",
+  "keywords": [
+    "strutvane",
+    "activity-log",
+    "audit",
+    "history",
+    "changes",
+    "activitylog"
+  ],
+  "homepage": "https://github.com/vishwajit-vm/strutvane-activity-log#readme",
+  "bugs": {
+    "url": "https://github.com/vishwajit-vm/strutvane-activity-log/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vishwajit-vm/strutvane-activity-log.git"
+  },
+  "license": "MIT",
+  "author": "Vishwajit Mall",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./provider": {
+      "types": "./dist/provider.d.mts",
+      "default": "./dist/provider.mjs"
+    },
+    "./installer": {
+      "types": "./dist/installer.d.mts",
+      "default": "./dist/installer.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24.3"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": ">=11.19.0",
+      "onFail": "error"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "build": "tsdown",
+    "ci": "biome check . && tsc --noEmit && vitest run --coverage && tsdown",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "changeset publish",
+    "test:perf": "vitest run --config vitest.perf.config.ts"
+  },
+  "peerDependencies": {
+    "@strutvane/framework": "^0.4.0 || ^0.5.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.7",
+    "@changesets/cli": "3.0.3",
+    "@electric-sql/pglite": "0.5.16",
+    "@strutvane/framework": "0.5.8",
+    "@types/node": "24.19.2",
+    "@vitest/coverage-v8": "5.1.0",
+    "fast-check": "4.10.2",
+    "tsdown": "0.23.7",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  },
+  "strutvane": {
+    "manifestVersion": 1,
+    "id": "activity-log",
+    "displayName": "Activity log",
+    "description": "See who changed what on each record, and a feed of recent changes",
+    "category": "security",
+    "tags": [
+      "audit",
+      "history",
+      "changes"
+    ],
+    "kind": "package",
+    "docs": "https://github.com/vishwajit-vm/strutvane-activity-log#readme",
+    "framework": "^0.4.0 || ^0.5.0",
+    "compat": "^0.4.0 || ^0.5.0",
+    "installer": "./dist/installer.mjs",
+    "installs": {
+      "config": [
+        "config/activity.ts"
+      ],
+      "env": [
+        {
+          "key": "ACTIVITY_LOG_ENABLED",
+          "description": "Record created, updated and deleted events of the models listed in config/activity.ts",
+          "secret": false
+        },
+        {
+          "key": "ACTIVITY_LOG_RETENTION_DAYS",
+          "description": "Days entries are kept before activity:prune deletes them (0 keeps them forever)",
+          "secret": false
+        }
+      ],
+      "migrations": [
+        "create_activity_log_table"
+      ],
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/api/activity"
+        },
+        {
+          "method": "GET",
+          "path": "/api/activity/{subjectType}/{subjectId}"
+        }
+      ],
+      "providers": [
+        "@strutvane/activity-log/provider"
+      ]
+    }
+  },
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": false
+  }
+}
