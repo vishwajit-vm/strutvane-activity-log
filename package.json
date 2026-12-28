@@ -1,6 +1,6 @@
 {
   "name": "@strutvane/activity-log",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Per-record change history and an activity feed for Strutvane apps, like spatie/laravel-activitylog: who changed what (old and new values), redacted, tenant-scoped and authorized through the app's policies.",
   "keywords": [
     "strutvane",
