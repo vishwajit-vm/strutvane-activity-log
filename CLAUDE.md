@@ -28,6 +28,7 @@ Per-record change history for Strutvane apps (spatie/laravel-activitylog): recor
 | `src/policy.ts` | Policy lookups: subject `view`, `ActivityLog` `viewAny`, `readableFields` |
 | `src/http/*` | Strict query parser, route handlers, RFC 9457 responses |
 | `src/commands.ts` | `activity:prune` |
+| `src/cli.ts` | the `strutvane.commands` module: the same command, booting the app, so `node strut` finds it (A-14) |
 | `src/provider.ts` | Service provider: settings, listeners, routes, command, schedule, tokens |
 | `src/installer.ts`, `src/install/*` | `node strut install:activity-log` |
 
