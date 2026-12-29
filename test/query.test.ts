@@ -2,7 +2,7 @@
  * The strict query parsers, with fuzzing: anything outside the documented shapes is a 400, and
  * no accepted value can carry characters that don't belong in its pattern.
  */
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { isActivityLogError } from '../src/errors.ts'
 import { parseFeedQuery, parseHistoryQuery } from '../src/http/query.ts'
@@ -61,7 +61,7 @@ describe('parseFeedQuery', () => {
     }
   })
 
-  it('only ever accepts safe values (fuzzed)', () => {
+  it('only ever accepts safe values (fuzzed)', async () => {
     const names = [
       'subject_type',
       'subject_id',
@@ -73,7 +73,7 @@ describe('parseFeedQuery', () => {
       'cursor',
       'limit',
     ]
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(fc.tuple(fc.constantFrom(...names, 'x'), fc.string()), { maxLength: 6 }),
         (pairs) => {

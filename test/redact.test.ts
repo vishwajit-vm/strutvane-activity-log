@@ -2,7 +2,7 @@
  * Redaction and change building, attack-style: secret keys at any depth, secrets pasted into text,
  * injected attribute names, size bounds, and old → new derivation from the previous snapshot.
  */
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   bounded,
@@ -116,8 +116,8 @@ describe('redactor', () => {
     expect(tight.value(['abcdefghij', 'more'])).toEqual(['abcdefghij'.slice(0, 16), ELIDED])
   })
 
-  it('never lets a sensitive value through, whatever the shape (property)', () => {
-    fc.assert(
+  it('never lets a sensitive value through, whatever the shape (property)', async () => {
+    await fc.assert(
       fc.property(fc.jsonValue(), fc.string({ minLength: 6 }), (noise, secret) => {
         fc.pre(!/[\\"]/.test(secret) && secret.trim() === secret && /^[\w-]+$/.test(secret))
         fc.pre(!JSON.stringify(noise).includes(secret))
