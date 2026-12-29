@@ -12,7 +12,7 @@ Per-record change history for Strutvane apps (spatie/laravel-activitylog): recor
 
 ## Status
 
-- 0.1 in development on `feat/activity-log-0.1` (version `0.0.0` + a minor changeset → `0.1.0`). Not on npm. See `NEXT.md` and `RELEASE-READINESS.md`.
+- Released on npm as `@strutvane/activity-log` (first release 0.1.0; the current version is in `package.json` and `CHANGELOG.md`). See `NEXT.md` and `RELEASE-READINESS.md`.
 - A target in strutvane-tooling's `manifest.json` (`activity-log`); `sync.mjs --check` reports no drift.
 
 ## Code map
