@@ -32,6 +32,7 @@ import {
   POLICY_PATH,
   POLICY_SOURCE,
 } from './install/stubs.ts'
+import { installTenancy } from './install/tenancy.ts'
 
 const ENV_KEYS = ['ACTIVITY_LOG_ENABLED', 'ACTIVITY_LOG_RETENTION_DAYS'] as const
 const PROVIDER = {
@@ -53,7 +54,7 @@ export const installer: DevkitInstaller = {
     await writeOnce(ctx, CONFIG_PATH, CONFIG_SOURCE)
     await writeOnce(ctx, POLICY_PATH, POLICY_SOURCE)
     if (!(await ctx.fs.exists(MIGRATION_PATH))) {
-      const { tenancy, column } = await tenancyOf(ctx)
+      const { tenancy, column } = await installTenancy(ctx)
       await ctx.fs.write(MIGRATION_PATH, migrationSource(tenancy, column))
       if (tenancy)
         ctx.log.info(
@@ -94,25 +95,4 @@ export default installer
 async function writeOnce(ctx: DevkitInstallContext, path: string, source: string): Promise<void> {
   if (await ctx.fs.exists(path)) ctx.log.info(`${path} exists; kept as it is.`)
   else await ctx.fs.write(path, source)
-}
-
-/**
- * Does the app use tenancy, and with which column? An explicit answer (`--tenancy` /
- * `--no-tenancy`) wins; otherwise `config/tenancy.ts` (plain data in the skeleton) saying
- * `enabled: true`, and its `column` (default `tenant_id`).
- */
-async function tenancyOf(
-  ctx: DevkitInstallContext,
-): Promise<{ readonly tenancy: boolean; readonly column: string }> {
-  const exists = await ctx.fs.exists('config/tenancy.ts')
-  // Comments first: the skeleton's own comment mentions enabled: true in prose.
-  const code = exists
-    ? (await ctx.fs.read('config/tenancy.ts'))
-        .replace(/\/\*[\s\S]*?\*\//g, '')
-        .replace(/(^|[^:'"])\/\/.*$/gm, '$1')
-    : ''
-  const column = /\bcolumn\s*:\s*['"]([a-z][a-z0-9_]{0,62})['"]/.exec(code)?.[1] ?? 'tenant_id'
-  const answer = ctx.answers['tenancy']
-  const tenancy = typeof answer === 'boolean' ? answer : /\benabled\s*:\s*true\b/.test(code)
-  return { tenancy, column }
 }
