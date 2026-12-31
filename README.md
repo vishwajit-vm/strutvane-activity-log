@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | Package | `@strutvane/activity-log` |
-| Needs | `@strutvane/framework` ^0.4.0 (peer dependency), Node 24.3+ |
+| Needs | `@strutvane/framework` `^0.4.0 || ^0.5.0 || ^0.6.0` (peer dependency), Node 24.3+ |
 | Docs | https://strutvane-docs.vercel.app/ |
 | License | MIT |
 
