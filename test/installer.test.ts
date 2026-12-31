@@ -103,6 +103,20 @@ describe('installer', () => {
     expect(read(forced, MIGRATION_PATH)).toContain("t.tenant('tenant_id')")
   })
 
+  it('reads the JSON-style config/tenancy.ts the installer writes (teams apps)', async () => {
+    // create-strutvane writes `"enabled": true`; 0.1.x missed it and built a non-tenant table.
+    const root = skeleton()
+    writeFileSync(
+      join(root, 'config', 'tenancy.ts'),
+      '// Teams.\nexport default {\n  "enabled": true,\n  "column": "tenant_id",\n  "resolver": "switcher"\n}\n',
+    )
+    await runInstaller(installer, { projectRoot: root })
+    expect(read(root, MIGRATION_PATH)).toContain("t.tenant('tenant_id')")
+    const replay = await replayInSandbox(join(root, 'database', 'migrations'))
+    const table = replay.state.tables.find((t) => t.name === 'activity_log')
+    expect(table?.columns.find((c) => c.tenant === true)?.name).toBe('tenant_id')
+  })
+
   it('uses the app’s tenant column', async () => {
     const root = skeleton(true, 'team_id')
     await runInstaller(installer, { projectRoot: root })
