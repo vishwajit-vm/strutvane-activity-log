@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | Package | `@strutvane/activity-log` |
-| Needs | `@strutvane/framework` `^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0` (peer dependency), Node 24.3+ |
+| Needs | `@strutvane/framework` `^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0 || ^0.8.0` (peer dependency), Node 24.3+ |
 | Docs | https://strutvane-docs.vercel.app/ |
 | License | MIT © Vishwajit Mall |
 
@@ -97,7 +97,7 @@ export default class ActivityLogPolicy {
 
 ## Retention
 
-Entries older than `retentionDays` are deleted per tenant as new ones are written (at most once an hour), and by `node strut activity:prune [--days=N] [--tenant=<uuid>]`, which the package schedules daily. On PostgreSQL with teams, row-level security hides other tenants from the app's database role, so name tenants with `--tenant` there.
+Entries older than `retentionDays` are deleted per tenant as new ones are written (at most once an hour), and by `node strut activity:prune [--days=N] [--tenant=<uuid>]`, which the package schedules daily. On PostgreSQL with teams, row-level security hides other tenants from the app's database role, so name tenants with `--tenant` there; without it the command prunes nothing and prints a warning saying so.
 
 ## Limits in 0.1 (see RFC §3 and §9)
 
