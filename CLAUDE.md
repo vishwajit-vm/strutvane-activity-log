@@ -8,7 +8,7 @@ Project memory for Claude Code in this repository. Keep it short, accurate and c
 
 ## What this repo is
 
-Per-record change history for Strutvane apps (spatie/laravel-activitylog): records created/updated/deleted/restored of the models listed in `config/activity.ts` into `activity_log`, with actor, tenant, request id and redacted old → new values, plus `activity()` custom entries and a read-only JSON API (record history + feed). An **add-on**: depends only on `@strutvane/framework` (peer + dev, `^0.4.0 || ^0.5.0`; dev pinned to 0.5.8) through its public subpaths, never on another add-on. Design: `RFC.md` (to be ported to the hub).
+Per-record change history for Strutvane apps (spatie/laravel-activitylog): records created/updated/deleted/restored of the models listed in `config/activity.ts` into `activity_log`, with actor, tenant, request id and redacted old → new values, plus `activity()` custom entries and a read-only JSON API (record history + feed). An **add-on**: depends only on `@strutvane/framework` (peer + dev, `^0.4.0 || ^0.5.0`; dev pinned to 0.8.0) through its public subpaths, never on another add-on. Design: `RFC.md` (to be ported to the hub).
 
 ## Status
 

@@ -8,6 +8,11 @@
  * without tenancy; nothing of any tenant under RLS), and `--tenant=<uuid>` (repeatable) prunes the
  * named tenants inside their own scope. Active tenants are also pruned on write (RFC §7).
  *
+ * From framework 0.8 (framework#188) a cross-tenant statement that RLS would turn into "no rows"
+ * is refused with `tenant_bypass_blocked_by_rls` instead of silently deleting nothing. Without
+ * `--tenant` that refusal is expected under RLS, and the daily schedule must not fail every day
+ * because of it: the command deletes nothing, as before, and now says why in a warning.
+ *
  * @module
  */
 import type { AnyCommand } from '@strutvane/framework/console'
@@ -47,7 +52,15 @@ export function pruneCommand(
       const days = ctx.flags.days === undefined ? undefined : parseDays(ctx.flags.days)
       const tenants = tenantList(ctx.flags.tenant)
       const deleted = await run(async () => {
-        if (tenants.length === 0) return recorder().prune(undefined, days)
+        if (tenants.length === 0) {
+          try {
+            return await recorder().prune(undefined, days)
+          } catch (error) {
+            if (!isBlockedByRls(error)) throw error
+            ctx.out.warn(RLS_HIDES_TENANTS)
+            return 0
+          }
+        }
         let total = 0
         for (const tenant of tenants)
           total += await runWithTenant(tenant, () => recorder().prune(tenant, days))
@@ -57,6 +70,23 @@ export function pruneCommand(
       return { data: { deleted } }
     },
   })
+}
+
+/** What `activity:prune` without `--tenant` says when row-level security hides every tenant. */
+export const RLS_HIDES_TENANTS =
+  'PostgreSQL row-level security hides every tenant from this database role, so no entries were pruned. Active tenants prune their own entries as they write.\n  → To prune now, name the tenants: node strut activity:prune --tenant=<tenant id> (repeatable).'
+
+/**
+ * The framework's refusal of a cross-tenant statement under RLS (0.8+, framework#188). Matched by
+ * its stable code, not by class, because the peer range still accepts framework versions that
+ * don't export `TenantBypassBlockedError`.
+ */
+function isBlockedByRls(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'tenant_bypass_blocked_by_rls'
+  )
 }
 
 function parseDays(value: unknown): number {
